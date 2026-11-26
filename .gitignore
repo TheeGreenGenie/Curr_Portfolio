@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+PortfolioVenv/
+instance/
+.pytest_cache/
+tests/artifacts/
+SWIPAS_AGILE_PLAN.md

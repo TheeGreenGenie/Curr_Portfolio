@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% set colorway = book.color %}
+{% block title %}Finished — {{ book.title }} · Swipas{% endblock %}
+{% block description %}You finished {{ book.title }}.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="reader">
+  <div class="panel error-card scroll-y" style="max-height:100%">
+    <span class="sw-swatch" style="--swatch: {{ colorways[book.color].bg }}; width:42px; height:42px" aria-hidden="true"></span>
+    <p class="eyebrow">Book {{ book.order }} · {{ book.color_label }}</p>
+    <h1 class="display t-lg">You finished <em>{{ book.title }}</em></h1>
+    <p class="muted">All {{ book|length }} poems are unlocked. Revisit any of them below, or start the book over.</p>
+    <ol class="toc" style="text-align:left;width:100%">
+      {% for poem in book.poems %}
+      <li><a href="{{ url_for('poem_reader', book_id=book.id, poem_id=poem.id) }}"><span>{{ poem.title }}</span><span class="state">{{ icon('check') }}Read</span></a></li>
+      {% endfor %}
+    </ol>
+    <div class="row" style="justify-content:center">
+      {% if next_book %}
+      <a class="btn" href="{{ url_for('poetry_book', slug=next_book.id) }}">Now unlocked: {{ next_book.title }}</a>
+      <a class="btn btn--ghost" href="{{ url_for('poetry_library') }}">All books</a>
+      {% else %}
+      <a class="btn" href="{{ url_for('poetry_library') }}">All books</a>
+      {% endif %}
+      <form method="post" action="{{ url_for('poetry_restart', book_id=book.id) }}" data-confirm="Restart “{{ book.title }}”? Later poems will lock again until you re-enter their keys.">
+        <button type="submit" class="btn btn--ghost">Restart this book</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/poetry.js') }}" defer></script>
+{% endblock %}

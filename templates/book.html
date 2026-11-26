@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, poem_state %}
+{% set book = card.book %}
+{% set colorway = book.color %}
+{% block title %}{{ book.title }} — Poetry · Swipas{% endblock %}
+{% block description %}{{ book.title }}: {{ book|length }} poems by {{ creator.name }}, read in order — each poem's key unlocks the next.{% endblock %}
+
+{% block content %}
+<div class="reader">
+  <article class="panel book-card book-card--with-cover" aria-labelledby="book-title">
+    <header class="book-card-head">
+      <a class="nav-step t-sm" href="{{ url_for('poetry_library') }}" style="padding-left:0">{{ icon('back') }}All books</a>
+      <div class="book-card-intro">
+        <img class="book-card-cover" src="{{ url_for('static', filename='swipas/covers/' + book.color + '.webp') }}" alt="" width="600" height="800">
+        <div class="stack-sm">
+          <p class="eyebrow">Book {{ book.order }} of {{ total_books }}</p>
+          <h1 class="display t-lg" id="book-title">{{ book.title }}</h1>
+          <p class="row t-sm" style="gap:8px"><span class="sw-swatch" style="--swatch: {{ colorways[book.color].bg }}" aria-hidden="true"></span>Logo colour: <strong>{{ book.color_label }}</strong></p>
+          <p class="muted mono t-xs">{{ card.done }} of {{ book|length }} read</p>
+        </div>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0"
+           aria-valuemax="{{ book|length }}" aria-valuenow="{{ card.done }}" aria-valuetext="{{ card.done }} of {{ book|length }} poems read">
+        <span style="width: {{ (100 * card.done / (book|length or 1)) | round(1) }}%"></span>
+      </div>
+    </header>
+
+    <nav class="scroll-y" aria-label="Table of contents — {{ book.title }}">
+      <ol class="toc">
+        {% for poem in book.poems %}
+        {% set st = card.states[poem.id] %}
+        <li>
+          {% if st == 'locked' %}
+          <span class="toc-locked" aria-disabled="true"><span>{{ poem.title }}</span>{{ poem_state(st) }}</span>
+          {% else %}
+          <a href="{{ url_for('poem_reader', book_id=book.id, poem_id=poem.id) }}" {% if st == 'current' %}aria-current="step"{% endif %}>
+            <span>{{ poem.title }}</span>{{ poem_state(st) }}
+          </a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
+
+    <footer class="row" style="justify-content:space-between">
+      {% if card.current %}
+      <a class="btn" href="{{ url_for('poem_reader', book_id=book.id, poem_id=card.current.id) }}">
+        {{ 'Start reading' if card.done == 0 else 'Continue: ' ~ card.current.title }} {{ icon('arrow') }}
+      </a>
+      {% else %}
+      <a class="btn" href="{{ url_for('poetry_complete', book_id=book.id) }}">Book complete {{ icon('check') }}</a>
+      {% endif %}
+      {% if card.done > 0 %}
+      <form method="post" action="{{ url_for('poetry_restart', book_id=book.id) }}" data-confirm="Restart “{{ book.title }}”? Your progress in this book will be cleared and later poems will lock again.">
+        <button type="submit" class="btn btn--ghost btn--sm">Restart book</button>
+      </form>
+      {% endif %}
+    </footer>
+  </article>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/poetry.js') }}" defer></script>
+{% endblock %}

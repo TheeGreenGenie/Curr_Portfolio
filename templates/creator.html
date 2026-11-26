@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import deck_controls, icon %}
+{% set colorway = 'blue' %}
+{% block title %}Creator — {{ creator.name }} · Swipas{% endblock %}
+{% block description %}{{ creator.name }} — developer, poet, and builder based in {{ creator.location }}. About, specialties, resume, and how to get in touch.{% endblock %}
+{% block og_type %}profile{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": creator.name,
+  "jobTitle": "Developer and poet",
+  "address": {"@type": "PostalAddress", "addressLocality": "Philadelphia", "addressRegion": "PA"},
+  "url": site_url + url_for('creator'),
+  "sameAs": creator.links | map(attribute='url') | list
+} | tojson }}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="deck" id="creator-deck" data-deck="auto">
+
+  <section class="screen" id="about" data-colorway="blue">
+    <div class="screen-inner">
+      <article class="panel preview-card scroll-y">
+        <div class="preview-grid">
+          <img class="creator-photo" src="{{ url_for('static', filename='images/' + creator.photo | variant('preview')) }}"
+               alt="Portrait of {{ creator.name }}" width="300" height="300">
+          <div class="stack">
+            <p class="eyebrow">About</p>
+            <h1 class="screen-heading display t-xl">Nice to <em>meet you.</em></h1>
+            <p>I'm {{ creator.name }}, a developer and creative based in {{ creator.location }}. I build
+               full-stack web apps, automation tools, and anything else that solves a real problem or
+               tells a real story.</p>
+            <p class="muted">Outside of code I write poetry — which asks for the same precision and rhythm
+               that good software does. The best work lives where technical craft meets genuine feeling.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="screen" id="specialties" data-colorway="aqua">
+    <div class="screen-inner">
+      <article class="panel preview-card scroll-y">
+        <p class="eyebrow">What I do</p>
+        <h2 class="screen-heading display t-lg">Specialties</h2>
+        <ul class="spec-grid">
+          {% for s in specialties %}
+          <li class="spec">{{ icon(s.icon) }}<h3>{{ s.title }}</h3><p>{{ s.desc }}</p></li>
+          {% endfor %}
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="screen" id="documents" data-colorway="gold">
+    <div class="screen-inner">
+      <article class="panel preview-card scroll-y" style="max-width:680px">
+        <p class="eyebrow">Career</p>
+        <h2 class="screen-heading display t-lg">Resume &amp; CV</h2>
+        <p class="muted">Open to full-time roles, freelance projects, and creative collaborations.</p>
+        {% if resume_file or cv_file %}
+        <ul class="book-list">
+          {% if resume_file %}
+          <li class="book-row" style="grid-template-columns:1fr auto">
+            <span class="stack-sm"><span class="display t-md">Resume</span><span class="t-xs muted">One page · PDF</span></span>
+            <span class="row">
+              <a class="btn btn--sm" href="{{ url_for('document_view', name='resume') }}">View</a>
+              <a class="btn btn--ghost btn--sm" href="{{ url_for('static', filename='files/' + resume_file) }}" download>Download<span class="sr-only"> resume PDF</span></a>
+            </span>
+          </li>
+          {% endif %}
+          {% if cv_file %}
+          <li class="book-row" style="grid-template-columns:1fr auto">
+            <span class="stack-sm"><span class="display t-md">CV</span><span class="t-xs muted">Long form · PDF</span></span>
+            <span class="row">
+              <a class="btn btn--sm" href="{{ url_for('document_view', name='cv') }}">View</a>
+              <a class="btn btn--ghost btn--sm" href="{{ url_for('static', filename='files/' + cv_file) }}" download>Download<span class="sr-only"> CV PDF</span></a>
+            </span>
+          </li>
+          {% endif %}
+        </ul>
+        {% else %}
+        <p class="muted">Resume coming soon — reach out directly in the meantime.</p>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+
+  <section class="screen" id="contact" data-colorway="red">
+    <div class="screen-inner">
+      <article class="panel preview-card scroll-y" style="max-width:680px">
+        <p class="eyebrow">Contact</p>
+        <h2 class="screen-heading display t-lg">Get in touch</h2>
+        <p>The quickest way to reach me is email. I usually reply within a few days.</p>
+        <p class="mono t-sm">
+          <span id="contact-email-text">{{ creator.email_user }} [at] {{ creator.email_domain | replace('.', ' [dot] ') }}</span>
+        </p>
+        <ul class="contact-list" aria-label="Contact methods">
+          <li>
+            <a class="btn" href="#contact" data-email data-email-show="contact-email-text"
+               data-email-user="{{ creator.email_user }}" data-email-domain="{{ creator.email_domain }}">Email me</a>
+          </li>
+          {% for link in creator.links %}
+          <li>
+            <a class="btn btn--ghost" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+              {{ link.label }} · {{ link.handle }}<span class="sr-only"> (external site, opens in a new tab)</span><span aria-hidden="true">↗</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="privacy-note">
+          “Email me” opens your own email app — nothing is sent or stored by this site.
+          GitHub and LinkedIn open in a new tab on external sites with their own privacy policies.
+        </p>
+      </article>
+    </div>
+  </section>
+</div>
+
+{{ deck_controls('creator-deck', 'Creator page screens') }}
+{% endblock %}

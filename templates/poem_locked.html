@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% set colorway = book.color %}
+{% block title %}Locked — {{ book.title }} · Swipas{% endblock %}
+{% block description %}This part of {{ book.title }} unlocks after the poems before it are read in order.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="reader">
+  <div class="panel error-card">
+    <span style="width:44px;height:44px;display:block">{{ icon('lock') }}</span>
+    <p class="eyebrow">{{ book.title }}{% if poem %} · Poem {{ poem.poem_order }} of {{ book|length }}{% endif %}</p>
+    {% if blocker %}
+    <h1 class="display t-lg">“{{ book.title }}” is locked</h1>
+    <p class="muted">Books open in order. Finish <strong>“{{ blocker.title }}”</strong> to unlock this one.</p>
+    <div class="row" style="justify-content:center">
+      <a class="btn" href="{{ url_for('poetry_book', slug=blocker.id) }}">Go to “{{ blocker.title }}” {{ icon('arrow') }}</a>
+      <a class="btn btn--ghost" href="{{ url_for('poetry_library') }}">All books</a>
+    </div>
+    {% else %}
+    <h1 class="display t-lg">{% if poem %}“{{ poem.title }}” is locked{% else %}Not finished yet{% endif %}</h1>
+    <p class="muted">Poems in this book open one at a time, in order. Read
+      {% if current %}<strong>“{{ current.title }}”</strong>{% else %}the poems before this one{% endif %}
+      and enter the key at its end to continue.</p>
+    <div class="row" style="justify-content:center">
+      {% if current %}
+      <a class="btn" href="{{ url_for('poem_reader', book_id=book.id, poem_id=current.id) }}">Go to “{{ current.title }}” {{ icon('arrow') }}</a>
+      {% endif %}
+      <a class="btn btn--ghost" href="{{ url_for('poetry_book', slug=book.id) }}">Contents</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

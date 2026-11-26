@@ -1,94 +1,88 @@
 {% extends 'base.html' %}
-{% block title %}{{ poem.title }} — Poetry{% endblock %}
-{% block description %}{{ poem.content[:120] | replace('\n', ' ') }}{% endblock %}
+{% from '_macros.html' import icon %}
+{% set colorway = book.color %}
+{% set inline_flashes = true %}
+{% block title %}{{ poem.title }} — {{ book.title }} · Swipas{% endblock %}
+{% block description %}“{{ poem.title }}”, poem {{ poem.poem_order }} of {{ book|length }} in {{ book.title }} by {{ creator.name }}.{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block content %}
+{% set messages = get_flashed_messages(with_categories=true) %}
+{% set errors = messages | selectattr(0, 'equalto', 'error') | map(attribute=1) | list %}
+{% set notices = messages | rejectattr(0, 'equalto', 'error') | list %}
+<div class="reader">
+  <article class="panel reader-page" aria-labelledby="poem-title">
+    <header class="reader-head">
+      <div class="row" style="justify-content:space-between">
+        <a class="nav-step" href="{{ url_for('poetry_book', slug=book.id) }}">{{ icon('book') }}<span>{{ book.title }}</span></a>
+        <span class="row t-xs mono muted" style="gap:8px">
+          <span class="sw-swatch" style="--swatch: {{ colorways[book.color].bg }}" aria-hidden="true"></span>
+          <span>{{ book.color_label }} · Poem {{ poem.poem_order }} of {{ book|length }}</span>
+        </span>
+      </div>
+    </header>
 
-<!-- Optional atmospheric background image -->
-{% if poem.background_image %}
-<div class="fixed inset-0 -z-10 pointer-events-none">
-  <img src="{{ url_for('static', filename='images/' + poem.background_image) }}"
-       alt="" class="w-full h-full object-cover opacity-[0.07]">
-  <div class="absolute inset-0 poem-bg-overlay"></div>
+    <div class="reader-body scroll-y" tabindex="0" aria-label="{{ poem.title }} — poem text">
+      {% for category, message in notices %}
+      <p class="flash flash--{{ category }}" role="status" style="margin-bottom:16px">{{ message }}</p>
+      {% endfor %}
+      <p class="eyebrow">{{ book.title }}{% if poem.date %} · {{ poem.date }}{% endif %}</p>
+      <h1 class="poem-title" id="poem-title">{{ poem.title }}</h1>
+      <div class="poem-text">{% for line in poem.content.splitlines() %}<span class="poem-line">{{ line }}</span>{% endfor %}</div>
+
+      <section class="poem-end" id="poem-key" aria-labelledby="poem-end-title">
+        <h2 class="eyebrow" id="poem-end-title">End of poem</h2>
+        {% if state == 'current' %}
+        <p>{% if is_last %}This is the last poem. Use its key to finish <em>{{ book.title }}</em>.{% else %}Here is the key that unlocks the next poem.{% endif %}</p>
+        <div class="key-reveal">
+          <span class="key-value" id="key-value" aria-hidden="true" translate="no">{{ key }}</span>
+          <span class="sr-only">Your key: {{ key_spoken }}.</span>
+          <button type="button" class="btn btn--sm" data-copy="key-value" hidden>Copy key</button>
+        </div>
+        <p class="t-xs muted">Valid for {{ key_ttl_minutes }} minutes and only for this poem. Letters are case-sensitive.</p>
+
+        <form class="key-form" method="post" action="{{ url_for('poem_unlock', book_id=book.id, poem_id=poem.id) }}" novalidate>
+          <label for="key-input">Enter the key to {{ 'finish the book' if is_last else 'unlock the next poem' }}</label>
+          <div class="key-input-row">
+            <input id="key-input" class="key-input" name="key" type="text"
+                   autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   inputmode="text" enterkeyhint="go" maxlength="64" required translate="no"
+                   aria-describedby="key-help{% if errors %} key-error{% endif %}"
+                   {% if errors %}aria-invalid="true" autofocus{% endif %}>
+            <button type="submit" class="btn">Unlock</button>
+          </div>
+          <p id="key-help" class="t-xs muted">{{ key_length }} characters — letters, digits, or <span class="mono">- _ . ~</span>. Pasting works; spaces are ignored.</p>
+          {% if errors %}<p id="key-error" class="field-error" role="alert">{{ errors | join(' ') }}</p>{% endif %}
+        </form>
+        {% else %}
+        <p class="row" style="gap:8px"><span class="icon-inline">{{ icon('check') }}</span> You've completed this poem.</p>
+        {% if next_poem %}
+        <p><a class="btn" href="{{ url_for('poem_reader', book_id=book.id, poem_id=next_poem.id) }}">Next: {{ next_poem.title }} {{ icon('arrow') }}</a></p>
+        {% else %}
+        <p><a class="btn" href="{{ url_for('poetry_complete', book_id=book.id) }}">Book complete {{ icon('check') }}</a></p>
+        {% endif %}
+        {% endif %}
+      </section>
+    </div>
+
+    <nav class="reader-foot" aria-label="Poem navigation">
+      {% if prev_poem %}
+      <a class="nav-step" href="{{ url_for('poem_reader', book_id=book.id, poem_id=prev_poem.id) }}" rel="prev">{{ icon('back') }}<span><span class="sr-only">Previous: </span>{{ prev_poem.title }}</span></a>
+      {% else %}<span></span>{% endif %}
+      <a class="nav-step mono t-xs" href="{{ url_for('poetry_book', slug=book.id) }}">Contents</a>
+      {% if next_poem and state == 'completed' %}
+      <a class="nav-step next" href="{{ url_for('poem_reader', book_id=book.id, poem_id=next_poem.id) }}" rel="next"><span><span class="sr-only">Next: </span>{{ next_poem.title }}</span>{{ icon('arrow') }}</a>
+      {% elif next_poem %}
+      <a class="nav-step next" href="#key-input" aria-disabled="true"><span>Next — locked<span class="sr-only">; enter this poem's key to unlock it</span></span>{{ icon('lock') }}</a>
+      {% elif state == 'completed' %}
+      <a class="nav-step next" href="{{ url_for('poetry_complete', book_id=book.id) }}"><span>Finished</span>{{ icon('check') }}</a>
+      {% else %}<span></span>{% endif %}
+    </nav>
+  </article>
 </div>
-{% endif %}
+{% endblock %}
 
-<div class="max-w-[660px] mx-auto px-6 py-24">
-
-  <!-- Back link -->
-  <a href="{{ url_for('poetry') }}"
-     class="inline-flex items-center gap-2 text-tx-secondary hover:text-gold transition-colors font-mono text-xs mb-14 group">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-    </svg>
-    All Poems
-  </a>
-
-  <!-- Collection label -->
-  {% if poem.collection %}
-  <p class="section-eyebrow mb-4">{{ poem.collection }}</p>
-  {% endif %}
-
-  <!-- Title -->
-  <h1 class="font-display text-5xl md:text-6xl text-tx-primary leading-none mb-3" data-aos="fade-up">
-    {{ poem.title }}
-  </h1>
-
-  <!-- Date -->
-  <p class="font-mono text-xs text-tx-secondary mb-14" data-aos="fade-up" data-aos-delay="80">
-    {{ poem.date }}
-  </p>
-
-  <hr class="divider mb-14">
-
-  <!-- Poem body -->
-  <div class="poem-body" data-aos="fade-up" data-aos-delay="140">
-    {{ poem.content }}
-  </div>
-
-  <!-- End mark -->
-  <div class="mt-16 flex items-center gap-4" data-aos="fade-up">
-    <div class="w-6 h-px bg-gold"></div>
-    <span class="font-mono text-xs text-tx-secondary">{{ poem.date }}</span>
-  </div>
-
-  <!-- Prev / Next navigation -->
-  <div class="mt-20 pt-8 border-t border-bd grid grid-cols-2 gap-4">
-
-    {% if prev_poem %}
-    <a href="{{ url_for('poem_detail', slug=prev_poem.id) }}" class="group">
-      <p class="font-mono text-xs text-tx-secondary mb-1.5 flex items-center gap-1">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-        </svg>
-        Previous
-      </p>
-      <p class="font-display text-lg text-tx-primary group-hover:text-gold transition-colors leading-snug">
-        {{ prev_poem.title }}
-      </p>
-    </a>
-    {% else %}
-    <div></div>
-    {% endif %}
-
-    {% if next_poem %}
-    <a href="{{ url_for('poem_detail', slug=next_poem.id) }}" class="group text-right">
-      <p class="font-mono text-xs text-tx-secondary mb-1.5 flex items-center justify-end gap-1">
-        Next
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-        </svg>
-      </p>
-      <p class="font-display text-lg text-tx-primary group-hover:text-gold transition-colors leading-snug">
-        {{ next_poem.title }}
-      </p>
-    </a>
-    {% else %}
-    <div></div>
-    {% endif %}
-
-  </div>
-
-</div>
-
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/poetry.js') }}" defer></script>
 {% endblock %}

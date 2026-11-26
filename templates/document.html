@@ -1,58 +1,27 @@
 {% extends 'base.html' %}
-{% block title %}{{ doc.title }} — Solomon Shasanmi{% endblock %}
+{% from '_macros.html' import icon %}
+{% set colorway = 'gold' %}
+{% set file_url = url_for('static', filename='files/' + filename) %}
+{% block title %}{{ doc.title }} — {{ creator.name }} · Swipas{% endblock %}
 {% block description %}{{ doc.blurb }}{% endblock %}
 
-{% set file_url = url_for('static', filename='files/' + filename) %}
-
 {% block content %}
-
-<div class="max-w-5xl mx-auto px-6 py-12">
-
-  <!-- Back link -->
-  <a href="{{ url_for('index') }}"
-     class="inline-flex items-center gap-2 text-tx-secondary hover:text-gold transition-colors font-mono text-xs mb-8 group">
-    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 group-hover:-translate-x-1 transition-transform"
-         fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-    </svg>
-    Home
-  </a>
-
-  <!-- Header -->
-  <div class="mb-8" data-aos="fade-up">
-    <p class="section-eyebrow mb-3">Career</p>
-    <h1 class="font-display text-5xl md:text-6xl text-tx-primary leading-none mb-4">{{ doc.title }}</h1>
-    <p class="text-tx-secondary leading-relaxed max-w-xl">{{ doc.blurb }}</p>
-  </div>
-
-  <!-- Toolbar -->
-  <div class="flex flex-wrap items-center gap-3 mb-6" data-aos="fade-up" data-aos-delay="80">
-    <a href="{{ file_url }}" download class="btn-gold px-6 py-3 text-sm font-semibold">
-      Download {{ doc.title }}
-    </a>
-    <a href="{{ file_url }}" target="_blank" rel="noopener"
-       class="btn-outline px-6 py-3 text-sm font-semibold">
-      Open in New Tab ↗
-    </a>
-    {% if other %}
-    <a href="{{ url_for('document_view', name=other.key) }}"
-       class="btn-outline px-6 py-3 text-sm font-semibold">
-      View {{ other.title }}
-    </a>
-    {% endif %}
-  </div>
-
-  <!-- Embedded PDF -->
-  <div class="pdf-frame-wrap" data-aos="fade-up" data-aos-delay="120">
-    <iframe class="pdf-frame" src="{{ file_url }}#view=FitH"
-            title="{{ doc.title }} preview"></iframe>
-  </div>
-
-  <p class="font-mono text-xs text-tx-secondary mt-4 text-center">
-    Preview not loading? Some browsers block inline PDFs —
-    <a href="{{ file_url }}" target="_blank" rel="noopener" class="footer-link underline">open it in a new tab</a>.
-  </p>
-
+<div class="reader" style="padding-bottom: calc(var(--safe-b) + 12px)">
+  <article class="panel doc-card" aria-labelledby="doc-title">
+    <header class="row" style="justify-content:space-between">
+      <div class="stack-sm">
+        <a class="nav-step t-sm" href="{{ url_for('creator') }}#documents" style="padding-left:0">{{ icon('back') }}Creator</a>
+        <h1 class="display t-lg" id="doc-title">{{ doc.title }}</h1>
+        <p class="t-sm muted">{{ doc.blurb }}</p>
+      </div>
+      <div class="row">
+        <a class="btn btn--sm" href="{{ file_url }}" download>Download<span class="sr-only"> {{ doc.title }} PDF</span></a>
+        <a class="btn btn--ghost btn--sm" href="{{ file_url }}" target="_blank" rel="noopener">Open in new tab ↗</a>
+        {% if other %}<a class="btn btn--ghost btn--sm" href="{{ url_for('document_view', name=other.key) }}">View {{ other.title }}</a>{% endif %}
+      </div>
+    </header>
+    <iframe class="pdf-frame" src="{{ file_url }}#view=FitH" title="{{ doc.title }} (PDF preview)"></iframe>
+    <p class="t-xs muted">Preview not showing? Some browsers block inline PDFs — <a class="link" href="{{ file_url }}" target="_blank" rel="noopener">open it in a new tab</a>.</p>
+  </article>
 </div>
-
 {% endblock %}

@@ -1,147 +1,122 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+{#- Child templates set `colorway` at top level (outside blocks) to pick the stage colour. -#}
+{%- set page_colorway = colorway if colorway in colorways else 'black' -%}
+<html lang="en" data-colorway="{{ page_colorway }}">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Portfolio{% endblock %}</title>
-  <meta name="description" content="{% block description %}Personal portfolio — projects, poetry, and more.{% endblock %}">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Swipas — Solomon Shasanmi{% endblock %}</title>
+  <meta name="description" content="{% block description %}Swipas International — the creative portfolio of Solomon Shasanmi: projects, poetry, and more.{% endblock %}">
+  {%- set canonical = site_url + request.path %}
+  <link rel="canonical" href="{{ canonical }}">
+  <meta name="theme-color" content="{{ colorways[page_colorway].bg }}">
+  <meta property="og:site_name" content="Swipas International">
+  <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+  <meta property="og:title" content="{{ self.title() | trim }}">
+  <meta property="og:description" content="{{ self.description() | trim }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ site_url }}{{ url_for('static', filename='swipas/og-image.png') }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Swipas International logo: a white wireframe globe with a red cursive signature.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="{{ url_for('static', filename='swipas/favicon.svg') }}" type="image/svg+xml">
+  {% block robots %}{% endblock %}
 
-  <!-- Prevent light-mode flash: runs synchronously before CSS -->
+  <!-- Colorways (single source: content.COLORWAYS) -->
+  <style>
+    {%- for name, cw in colorways.items() %}
+    :root[data-colorway="{{ name }}"]{--sw-bg:{{ cw.bg }};--sw-deep:{{ cw.deep }}}
+    {%- endfor %}
+  </style>
   <script>
-    (function() {
-      var saved = localStorage.getItem('theme');
-      if (saved === 'light') {
-        document.documentElement.classList.remove('dark');
-        document.documentElement.classList.add('light');
-      }
+    /* Runs before first paint: motion/power preferences + feature fallbacks. */
+    (function () {
+      var d = document.documentElement, c = d.classList;
+      try {
+        if (!(window.CSS && CSS.registerProperty)) c.add('sw-no-houdini');
+        if (!(window.CSS && CSS.supports && CSS.supports('height', '100dvh'))) {
+          c.add('sw-vh-fallback');
+          var setVh = function () { d.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px'); };
+          setVh(); window.addEventListener('resize', setVh);
+        }
+        var rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var paused = false;
+        try { paused = localStorage.getItem('sw-motion') === 'paused'; } catch (e) {}
+        if (rm || paused) c.add('sw-reduce-motion');
+        var n = navigator, conn = n.connection || {};
+        if (conn.saveData || (n.deviceMemory && n.deviceMemory <= 2) || (n.hardwareConcurrency && n.hardwareConcurrency <= 2)) c.add('sw-low-power');
+      } catch (e) {}
+      c.add('js');
     })();
   </script>
 
-  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=DM+Sans:wght@300;400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-
-  <!-- AOS — Animate On Scroll -->
-  <link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
-
-  <!-- Custom CSS (includes :root tokens) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
-  <!-- Tailwind CDN with extended config -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          gridTemplateColumns: {
-            'sidebar': '380px 1fr',
-          }
-        }
-      }
-    }
-  </script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=DM+Sans:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/swipas.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
 
-<body class="bg-bg-primary text-tx-primary font-body min-h-screen flex flex-col">
+<body class="{% block body_class %}sw-fixed{% endblock %}" data-page="{{ request.endpoint }}">
+  <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- ================================================================
-       NAVIGATION
-       ================================================================ -->
-  <nav class="nav-blur fixed top-0 left-0 right-0 z-50">
-    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+  {# ── Floating chrome (AD-10): home mark + menu button; no persistent bar ── #}
+  <a class="sw-chrome sw-home" href="{{ url_for('index') }}" aria-label="Swipas home">
+    <svg class="sw-home-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <ellipse cx="16" cy="16" rx="5.5" ry="12" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <path d="M4 16h24M6 10h20M6 22h20M16 4v24" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <path class="ink" d="M7 19c2-4 3-6 5-7-1 3-2 5-1 6 2-3 3-5 4-5 0 2-1 4 0 4 2-2 3-4 4-4 0 2-1 3 0 3 2 0 4-3 6-5-1 3-2 5-4 6z"/>
+    </svg>
+    <span class="sr-only">Swipas</span><span aria-hidden="true">Swipas</span>
+  </a>
+  <button type="button" class="sw-chrome sw-menu-btn" id="sw-menu-open" aria-haspopup="dialog" aria-controls="sw-menu">
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Menu</span>
+  </button>
 
-      <!-- Logo -->
-      <a href="{{ url_for('index') }}" class="font-display italic text-xl text-accent tracking-wide hover:opacity-80 transition-opacity">
-        Solomon Shasanmi
-      </a>
-
-      <!-- Desktop nav -->
-      <div class="hidden md:flex items-center gap-8">
-        <a href="{{ url_for('index') }}"
-           class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
-          Home
-        </a>
-        <a href="{{ url_for('projects') }}"
-           class="nav-link {% if request.endpoint in ('projects', 'project_detail') %}active{% endif %}">
-          Projects
-        </a>
-        <a href="{{ url_for('poetry') }}"
-           class="nav-link {% if request.endpoint in ('poetry', 'poem_detail') %}active{% endif %}">
-          Poetry
-        </a>
-
-        <!-- Theme toggle -->
-        <button id="theme-toggle" aria-label="Toggle theme"
-                class="w-8 h-8 flex items-center justify-center rounded-full border border-bd hover:border-gold transition-colors text-tx-secondary hover:text-gold">
-          <!-- Sun icon (shown in dark mode to switch to light) -->
-          <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M12 7a5 5 0 110 10A5 5 0 0112 7z"/>
-          </svg>
-          <!-- Moon icon (shown in light mode to switch to dark) -->
-          <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 109.79 9.79z"/>
-          </svg>
-        </button>
+  <dialog class="sw-menu" id="sw-menu" aria-label="Site menu">
+    <div class="sw-menu-inner">
+      <div class="sw-menu-head">
+        <p class="eyebrow">Swipas International</p>
+        <button type="button" class="btn btn--ghost btn--sm" data-close-dialog>Close <span aria-hidden="true">✕</span></button>
       </div>
-
-      <!-- Mobile hamburger -->
-      <button id="menu-toggle" aria-label="Open menu" aria-expanded="false"
-              class="md:hidden w-9 h-9 flex flex-col items-center justify-center gap-[5px] group">
-        <span class="hamburger-line block w-5 h-px bg-tx-secondary group-hover:bg-gold transition-all duration-300"></span>
-        <span class="hamburger-line block w-5 h-px bg-tx-secondary group-hover:bg-gold transition-all duration-300"></span>
-        <span class="hamburger-line block w-3 h-px bg-tx-secondary group-hover:bg-gold transition-all duration-300 self-start"></span>
-      </button>
-    </div>
-
-    <!-- Mobile menu drawer -->
-    <div id="mobile-menu" class="hidden md:hidden border-t border-bd">
-      <div class="max-w-6xl mx-auto px-6 py-4 flex flex-col gap-5">
-        <a href="{{ url_for('index') }}" class="nav-link text-base {% if request.endpoint == 'index' %}active{% endif %}">Home</a>
-        <a href="{{ url_for('projects') }}" class="nav-link text-base {% if request.endpoint in ('projects', 'project_detail') %}active{% endif %}">Projects</a>
-        <a href="{{ url_for('poetry') }}" class="nav-link text-base {% if request.endpoint in ('poetry', 'poem_detail') %}active{% endif %}">Poetry</a>
-        <div class="flex items-center gap-3 pt-2">
-          <button id="theme-toggle-mobile" aria-label="Toggle theme"
-                  class="text-tx-secondary hover:text-gold text-sm font-mono transition-colors">
-            Toggle Theme
-          </button>
-        </div>
+      <nav class="sw-menu-nav" aria-label="Primary">
+        <ol>
+          <li><a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Swipas</a></li>
+          <li><a href="{{ url_for('creator') }}" {% if request.endpoint == 'creator' %}aria-current="page"{% endif %}>Creator</a></li>
+          <li><a href="{{ url_for('poetry_library') }}" {% if request.endpoint and request.endpoint.startswith('poe') %}aria-current="page"{% endif %}>Poetry</a></li>
+          <li><a href="{{ url_for('projects') }}" {% if request.endpoint and request.endpoint.startswith('project') %}aria-current="page"{% endif %}>Projects</a></li>
+          {% if resume_file %}<li><a href="{{ url_for('document_view', name='resume') }}" {% if request.path == '/documents/resume' %}aria-current="page"{% endif %}>Resume</a></li>{% endif %}
+          {% if cv_file %}<li><a href="{{ url_for('document_view', name='cv') }}" {% if request.path == '/documents/cv' %}aria-current="page"{% endif %}>CV</a></li>{% endif %}
+        </ol>
+      </nav>
+      <div class="sw-menu-foot">
+        {% include '_contact.html' %}
       </div>
     </div>
-  </nav>
+  </dialog>
 
-  <!-- ================================================================
-       PAGE CONTENT
-       ================================================================ -->
-  <main class="pt-16 flex-1">
+  {% with messages = [] if inline_flashes else get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-stack" role="status" aria-live="polite">
+    {% for category, message in messages %}
+    <div class="flash flash--{{ category }}" {% if category == 'error' %}role="alert"{% endif %}>
+      <span>{{ message }}</span>
+      <button type="button" aria-label="Dismiss message" data-dismiss-flash>×</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <main id="main" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 
-  <!-- ================================================================
-       FOOTER
-       ================================================================ -->
-  <footer class="border-t border-bd mt-20 py-10">
-    <div class="max-w-6xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-      <p class="font-mono text-xs text-tx-secondary tracking-widest">
-        &copy; {{ 2026 }} &mdash; Solomon Shasanmi
-      </p>
-      <div class="flex items-center gap-6">
-        <a href="mailto:solomonshasami@gmail.com" class="footer-link font-mono text-xs tracking-wide">Email</a>
-        <a href="https://github.com/TheeGreenGenie" target="_blank" rel="noopener" class="footer-link font-mono text-xs tracking-wide">GitHub</a>
-        <a href="https://www.linkedin.com/in/solomon-shasanmi-a38b32245/" target="_blank" rel="noopener" class="footer-link font-mono text-xs tracking-wide">LinkedIn</a>
-      </div>
-    </div>
-  </footer>
-
-  <!-- ================================================================
-       SCRIPTS
-       ================================================================ -->
-  <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <noscript><p class="sr-only">Some motion and swipe controls need JavaScript; every page and link still works without it.</p></noscript>
+  <script id="sw-colorways" type="application/json">{{ colorways | tojson }}</script>
+  <script src="{{ url_for('static', filename='js/core.js') }}" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

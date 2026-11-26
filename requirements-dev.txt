@@ -1,0 +1,12 @@
+# Development / test / asset tooling (not needed at runtime; see requirements.txt)
+-r requirements.txt
+pytest==9.2.0
+playwright==1.65.2          # browser tests + tools/shots.py, perf_report.py, make_og_image.py
+waitress==3.0.2             # production-like local server (gunicorn does not run on Windows)
+# Asset pipeline (tools/trace_swipas.py, tools/make_derivatives.py)
+numpy
+pillow
+scikit-image
+scipy
+fonttools
+skia-pathops
