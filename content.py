@@ -27,6 +27,14 @@ COLORWAYS = OrderedDict([
 ])
 LOGO_INK = '#D00300'      # signature + lettering ink (sampled)
 LOGO_GLOBE = '#FFFFFF'    # globe linework
+# Landing finale ink changes, sampled from the owner's reference sheet (swipas_imgs/unnamed.jpg).
+# Each step's shift is measured from the sheet's own red (`reference`) to that ink, then applied
+# to LOGO_INK and to the ORIGINAL colorways — never chained from the previous step. After the
+# last ink the sequence returns to the original red.
+INK_SHEET = {
+    'reference': '#9D0E0A',
+    'sequence': ['#0F8841', '#0A2486', '#A90D6B', '#5C0C9D', '#5C9D15'],   # green, navy, magenta, indigo, olive
+}
 
 PROJECT_STATUSES = ('live', 'in-development', 'archived')
 PREVIEW_MODES = ('iframe', 'screenshots')

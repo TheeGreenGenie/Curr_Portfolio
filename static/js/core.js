@@ -39,28 +39,124 @@
     document.dispatchEvent(new CustomEvent('swipas:motion', { detail: { reduced: Swipas.motion.reduced } }));
   });
 
+  /* ── Colour maths (OKLCH) ──────────────────────────────────────────────
+     A "shift" is the change that turns one colour into another: hue rotation plus
+     chroma and lightness ratios. Applying the same shift to other colours moves a
+     whole palette the way one colour moved. Shifts are always built from ORIGINAL
+     colours, never chained, so repeated shifts cannot drift or go muddy. */
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; });
+  }
+  function toLin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function toGam(c) { return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; }
+  function toOklch(hex) {
+    var c = hexToRgb(hex).map(toLin);
+    var l = Math.cbrt(0.4122214708 * c[0] + 0.5363325363 * c[1] + 0.0514459929 * c[2]);
+    var m = Math.cbrt(0.2119034982 * c[0] + 0.6806995451 * c[1] + 0.1073969566 * c[2]);
+    var s = Math.cbrt(0.0883024619 * c[0] + 0.2817188376 * c[1] + 0.6299787005 * c[2]);
+    var L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    var a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    var b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return [L, Math.sqrt(a * a + b * b), Math.atan2(b, a)];
+  }
+  function oklchToLinear(L, C, H) {
+    var a = C * Math.cos(H), b = C * Math.sin(H);
+    var l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+    var m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+    var s = Math.pow(L - 0.0894841775 * a - 1.2914855480 * b, 3);
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+           -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+           -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  }
+  function fromOklch(L, C, H) {
+    L = Math.min(1, Math.max(0, L));
+    var inGamut = function (rgb) { return rgb.every(function (v) { return v >= -1e-4 && v <= 1.0001; }); };
+    var rgb = oklchToLinear(L, C, H);
+    if (!inGamut(rgb)) {                       // keep hue and lightness, reduce chroma until it fits
+      var lo = 0, hi = C;
+      for (var i = 0; i < 18; i++) {
+        var mid = (lo + hi) / 2;
+        if (inGamut(oklchToLinear(L, mid, H))) lo = mid; else hi = mid;
+      }
+      rgb = oklchToLinear(L, lo, H);
+    }
+    return '#' + rgb.map(function (v) {
+      var x = Math.round(toGam(Math.min(1, Math.max(0, v))) * 255);
+      return (x < 16 ? '0' : '') + x.toString(16);
+    }).join('').toUpperCase();
+  }
+  Swipas.colorMath = {
+    toOklch: toOklch,
+    fromOklch: fromOklch,
+    makeShift: function (fromHex, toHex) {
+      var f = toOklch(fromHex), t = toOklch(toHex);
+      return { dh: t[2] - f[2], cr: f[1] > 1e-4 ? t[1] / f[1] : 1, lr: f[0] > 1e-4 ? t[0] / f[0] : 1 };
+    },
+    applyShift: function (hex, sh) {
+      if (!sh) return hex.toUpperCase();
+      var c = toOklch(hex);
+      return fromOklch(c[0] * sh.lr, c[1] * sh.cr, c[2] + sh.dh);
+    }
+  };
+
   /* ── Colorways ─────────────────────────────────────────────────────── */
   var palette = {};
   try { palette = JSON.parse($('#sw-colorways').textContent); } catch (e) {}
   var order = Object.keys(palette);
   var themeMeta = $('meta[name="theme-color"]');
-  var rotateTimer = null;
+  var rotateTimer = null, rotationOn = false, holdToken = 0;
+  var shown = null;                                      // colours currently painted
+
+  function paint(name, colors, shifted) {
+    var from = shown || palette[Swipas.color.current] || colors;
+    root.setAttribute('data-colorway', name);
+    if (shifted) {                                       // inline vars beat the per-colorway rules
+      root.style.setProperty('--sw-bg', colors.bg);
+      root.style.setProperty('--sw-deep', colors.deep);
+    } else {
+      root.style.removeProperty('--sw-bg');
+      root.style.removeProperty('--sw-deep');
+    }
+    if (themeMeta) themeMeta.setAttribute('content', colors.bg);
+    var prev = Swipas.color.current;
+    Swipas.color.current = name;
+    shown = colors;
+    document.dispatchEvent(new CustomEvent('swipas:colorway', {
+      detail: { from: prev, to: name, fromColors: from, toColors: colors,
+                duration: DURATION, start: performance.now() }
+    }));
+  }
 
   Swipas.color = {
     duration: DURATION,
     palette: palette,
     order: order,
     current: root.getAttribute('data-colorway') || 'black',
-    set: function (name) {
-      if (!palette[name] || name === this.current) return;
-      var from = this.current;
-      this.current = name;
-      root.setAttribute('data-colorway', name);
-      if (themeMeta) themeMeta.setAttribute('content', palette[name].bg);
-      document.dispatchEvent(new CustomEvent('swipas:colorway', {
-        detail: { from: from, to: name, fromColors: palette[from], toColors: palette[name],
-                  duration: DURATION, start: performance.now() }
-      }));
+    shift: null,                       // landing only: whole-palette shift (see colorMath)
+    /* Called when the landing rotation is about to wrap back to the first colour.
+       Receives resume(); the rotation waits until it is called. */
+    beforeWrap: null,
+    colorsFor: function (name) {
+      var c = palette[name];
+      if (!c || !this.shift) return c;
+      return { bg: Swipas.colorMath.applyShift(c.bg, this.shift),
+               deep: Swipas.colorMath.applyShift(c.deep, this.shift), label: c.label };
+    },
+    /* set(name) paints the colorway (shifted if a shift is active); set(name, {raw: true})
+       paints its true colours (used to preview a destination page). */
+    set: function (name, opts) {
+      if (!palette[name]) return;
+      var raw = !!(opts && opts.raw) || !this.shift;
+      var colors = raw ? palette[name] : this.colorsFor(name);
+      if (name === this.current && shown && shown.bg === colors.bg) return;
+      paint(name, colors, !raw);
+    },
+    /* Shift the whole palette; the current colour transitions to its shifted version. */
+    setShift: function (sh) {
+      this.shift = sh || null;
+      var c = this.colorsFor(this.current);
+      if (c) paint(this.current, c, !!this.shift);
     },
     next: function () {
       var i = order.indexOf(this.current);
@@ -71,13 +167,29 @@
       this.stopRotation();
       if (Swipas.motion.reduced) return;
       var self = this;
-      rotateTimer = setInterval(function () {
-        if (!document.hidden) self.next();
-      }, 5000 + DURATION);
+      rotationOn = true;
+      function tick() {
+        if (document.hidden) return;
+        var wraps = order.indexOf(self.current) === order.length - 1;
+        if (wraps && typeof self.beforeWrap === 'function') {
+          clearInterval(rotateTimer); rotateTimer = null;
+          var token = ++holdToken, done = false;
+          self.beforeWrap(function resume() {
+            if (done || token !== holdToken || !rotationOn) return;
+            done = true;
+            self.next();
+            rotateTimer = setInterval(tick, 5000 + DURATION);
+          });
+          return;
+        }
+        self.next();
+      }
+      rotateTimer = setInterval(tick, 5000 + DURATION);
     },
-    stopRotation: function () { clearInterval(rotateTimer); rotateTimer = null; },
-    get rotating() { return !!rotateTimer; }
+    stopRotation: function () { clearInterval(rotateTimer); rotateTimer = null; rotationOn = false; holdToken++; },
+    get rotating() { return rotationOn; }
   };
+  shown = palette[Swipas.color.current] || null;
 
   /* ── Dialogs (menu, lists, lightbox) ───────────────────────────────── */
   var lastOpener = null;

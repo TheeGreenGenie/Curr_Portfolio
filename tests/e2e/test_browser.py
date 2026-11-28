@@ -508,3 +508,81 @@ def test_bookshelf_lock_and_open(new_page):
     assert abs(widths[0] - widths[1]) <= 2                               # covers are the same size
     page.click('.shelf-item:not(.is-locked) .book')
     page.wait_for_url('**/poetry/shitty-poetry-1')
+
+
+# ── 2026-11-28: logo animations (D-039 – D-043) ─────────────────────────────
+
+def test_palette_shift_is_measured_from_the_originals(new_page):
+    page = new_page('/', reduced=True)
+    r = page.evaluate("""() => {
+      const m = Swipas.colorMath, sh = m.makeShift('#9D0E0A', '#0F8841');
+      const ink = m.applyShift('#D00300', sh);
+      const once = Swipas.color.colorsFor('pink');
+      Swipas.color.setShift(sh); const a = Swipas.color.colorsFor('pink').bg;
+      Swipas.color.setShift(sh); const b = Swipas.color.colorsFor('pink').bg;   // not chained
+      return { ink, inkHue: m.toOklch(ink)[2], black: m.applyShift('#000000', sh), a, b, raw: once.bg,
+               inline: document.documentElement.style.getPropertyValue('--sw-bg').trim() };
+    }""")
+    assert r['black'] == '#000000'                           # no hue to shift
+    assert 2.0 < r['inkHue'] < 3.0, r                        # red ink became green
+    assert r['a'] == r['b'] and r['a'] != r['raw']
+    assert r['inline'] == page.evaluate("Swipas.color.colorsFor(Swipas.color.current).bg")
+
+
+def test_link_tabs_preview_their_true_colour_even_when_shifted(new_page):
+    page = new_page('/', reduced=True)
+    page.evaluate("Swipas.color.setShift(Swipas.colorMath.makeShift('#9D0E0A', '#0A2486'))")
+    page.evaluate("document.querySelector('.link-tab[data-colorway]').dispatchEvent(new Event('pointerenter'))")
+    cw = page.get_attribute('.link-tab[data-colorway]', 'data-colorway')
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--sw-bg')") == ''
+    assert page.evaluate('Swipas.color.current') == cw
+
+
+def test_disappearances_rotate_soak_dust_drip(new_page):
+    page = new_page('/')
+    _wait_3d(page)
+    page.evaluate('Swipas.color.stopRotation()')
+    seen = []
+    for _ in range(4):
+        page.wait_for_function('Swipas.scene3d.progress > 1', timeout=9000)
+        seen.append(page.evaluate('Swipas.scene3d.redraw()'))
+        assert page.evaluate('Swipas.scene3d.progress') == 0
+    assert seen == ['soak', 'dust', 'drip', 'soak']
+    assert not page.errors, page.errors
+
+
+def test_one_globe_show_per_cycle_and_spinout_recolours_last(new_page):
+    page = new_page('/')
+    _wait_3d(page)
+    page.evaluate('Swipas.color.stopRotation()')
+    page.wait_for_function('Swipas.scene3d.progress > 1', timeout=9000)
+    shows = []
+    for _ in range(3):
+        page.evaluate('window.__resumed = false; Swipas.color.beforeWrap(() => { window.__resumed = true; })')
+        shows.append(page.evaluate('Swipas.scene3d.showing'))
+        if shows[-1] == 'spinout':
+            page.wait_for_timeout(5000)                                   # spinning, ink flung, letters thrown
+            assert page.evaluate('Swipas.scene3d.inkHex') == '#D00300'     # colour has not changed yet
+            assert page.evaluate('Swipas.color.shift') is None
+        page.wait_for_function('window.__resumed', timeout=25000)
+    assert shows == ['orbit', 'flythrough', 'spinout']
+    assert page.evaluate('Swipas.scene3d.inkHex') != '#D00300'
+    assert page.evaluate('Swipas.color.shift') is not None
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--sw-ink')") != ''
+    assert page.evaluate('Swipas.scene3d.lettersPhase') == 'shown'
+    assert not page.errors, page.errors
+
+
+def test_scroll_hands_the_globe_to_explore(new_page):
+    page = new_page('/')
+    _wait_3d(page)
+    page.keyboard.press('ArrowDown')
+    page.wait_for_function("document.getElementById('landing-scroller').scrollTop === innerHeight", timeout=5000)
+    page.wait_for_timeout(200)
+    assert page.evaluate("getComputedStyle(document.getElementById('explore')).getPropertyValue('--handoff').trim()") == '1.0000'
+    assert page.evaluate("document.querySelector('[data-identity]').style.transform") == 'translateY(%dpx)' % page.evaluate('innerHeight')
+    # Explore stays on top: its tabs receive the click, not the pinned canvas
+    tab = page.locator('.link-tab').first.bounding_box()
+    hit = page.evaluate('([x, y]) => !!document.elementFromPoint(x, y).closest(".link-tab")', [tab['x'] + tab['width'] / 2, tab['y'] + tab['height'] / 2])
+    assert hit
+    assert not page.is_visible('.redraw-btn') or page.evaluate("getComputedStyle(document.querySelector('.redraw-btn')).opacity") == '0'

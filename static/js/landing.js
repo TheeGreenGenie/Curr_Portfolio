@@ -20,8 +20,58 @@
   function setOnIdentity(v) {
     onIdentity = v;
     if (v && !S.motion.reduced) S.color.startRotation(); else S.color.stopRotation();
-    if (scene) scene.setVisible(v);
   }
+
+  /* ── Ink colours and the palette shift (D-041) ─────────────────────────
+     After each spin-out the ink moves one step along the reference sheet. The shift is
+     measured from the sheet's red to that ink, then applied to the ORIGINAL ink and the
+     ORIGINAL colorways (never chained). After the last ink it returns to the original red. */
+  var sheet = { ink: '#D00300', reference: '#D00300', sequence: [] };
+  try { sheet = JSON.parse(document.getElementById('sw-ink-sheet').textContent); } catch (e) {}
+  var inkStep = 0;
+  function inkForStep(step) {
+    if (!step || !S.colorMath) return { ink: sheet.ink, shift: null };
+    var shift = S.colorMath.makeShift(sheet.reference, sheet.sequence[step - 1]);
+    return { ink: S.colorMath.applyShift(sheet.ink, shift), shift: shift };
+  }
+
+  /* ── Globe shows: one per colour cycle, orbit → fly-through → spin-out (D-040) ── */
+  var SHOWS = ['orbit', 'flythrough', 'spinout'];
+  var showIndex = 0, showRunning = null;
+  S.color.beforeWrap = function (resume) {
+    if (showRunning) { showRunning.then(resume); return; }
+    if (!scene || S.motion.reduced) { resume(); return; }
+    var name = SHOWS[showIndex++ % SHOWS.length], opts = {};
+    if (name === 'spinout') {
+      inkStep = (inkStep + 1) % (sheet.sequence.length + 1);
+      var next = inkForStep(inkStep);
+      opts.ink = next.ink;
+      opts.onRecolor = function () {           // the colour change is the last thing that happens
+        S.color.setShift(next.shift);
+        if (next.shift) root.style.setProperty('--sw-ink', next.ink); else root.style.removeProperty('--sw-ink');
+      };
+    }
+    showRunning = scene.playShow(name, opts).then(function () { showRunning = null; });
+    showRunning.then(resume);
+  };
+
+  /* ── Scroll hand-off: the globe rolls down to sit above "Explore" (D-043) ── */
+  var handoffRaf = 0;
+  var titleEl = document.getElementById('explore-title');
+  function updateHandoff() {
+    handoffRaf = 0;
+    var vh = explore.offsetTop || window.innerHeight;
+    var p = Math.max(0, Math.min(1, scroller.scrollTop / vh));
+    explore.style.setProperty('--handoff', p.toFixed(4));
+    if (!scene) { stage.style.transform = ''; return; }
+    stage.style.transform = 'translateY(' + scroller.scrollTop + 'px)';   // keep the canvas pinned
+    var titleTop = titleEl.getBoundingClientRect().top - explore.getBoundingClientRect().top;
+    scene.setHandoff(p, titleTop);
+  }
+  function queueHandoff() { if (!handoffRaf) handoffRaf = requestAnimationFrame(updateHandoff); }
+  scroller.addEventListener('scroll', queueHandoff, { passive: true });
+  window.addEventListener('resize', queueHandoff);
+  updateHandoff();
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { setOnIdentity(e.intersectionRatio >= 0.5); });
@@ -54,8 +104,8 @@
   /* Link tabs preview their destination's colour. */
   S.$$('.link-tab', explore).forEach(function (a) {
     var cw = a.getAttribute('data-colorway');
-    a.addEventListener('pointerenter', function () { S.color.set(cw); });
-    a.addEventListener('focus', function () { S.color.set(cw); });
+    a.addEventListener('pointerenter', function () { S.color.set(cw, { raw: true }); });   // true destination colour
+    a.addEventListener('focus', function () { S.color.set(cw, { raw: true }); });
   });
 
   /* ── Motion control ───────────────────────────────────────────────── */
@@ -106,6 +156,7 @@
       timeMap: stage.getAttribute('data-time-map'),
       lettering: stage.getAttribute('data-lettering'),
       colorway: S.color.current,
+      ink: inkForStep(inkStep).ink,
       redrawDelay: REDRAW_DELAY,
       onFallback: function (reason) { scene = null; usePoster('poster-' + reason); }
     });
@@ -116,7 +167,8 @@
     root.classList.remove('sw-3d-pending');
     identity.classList.add('is-3d');
     identity.setAttribute('data-render', '3d');
-    scene.setVisible(onIdentity);
+    scene.setVisible(true);                         // stays pinned over Explore as the emblem
+    updateHandoff();
     scene.setAnimated(!S.motion.reduced);
   }).catch(function (err) {
     usePoster('poster');

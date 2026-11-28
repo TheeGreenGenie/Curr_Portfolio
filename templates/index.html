@@ -74,5 +74,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script id="sw-ink-sheet" type="application/json">{{ {'ink': logo_ink, 'reference': ink_sheet.reference, 'sequence': ink_sheet.sequence} | tojson }}</script>
 <script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
 {% endblock %}

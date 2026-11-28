@@ -641,3 +641,13 @@ ul, ol { margin: 0; padding: 0; }
   .scroll-cue { padding: 6px 14px; }
 }
 .identity:not(.is-3d) canvas { pointer-events: none; }   /* poster mode: taps reach the ink */
+
+/* Scroll hand-off (D-043): landing.js pins the 3D stage while the page scrolls, so the
+   globe can roll down onto the Explore screen. Explore comes later in the DOM, so it
+   stays on top and keeps every tap. --handoff goes 0 → 1 across the scroll. */
+.identity.is-3d { overflow: visible; }
+.identity.is-3d .identity-stage { will-change: transform; }
+/* Without the screen's clipping, the keyboard-only redraw button must hide itself until focused. */
+.identity.is-3d .redraw-btn:not(:focus) { opacity: 0; pointer-events: none; }
+.link-tabs { transform: translateY(calc((1 - var(--handoff, 1)) * 56px)); }
+.sw-reduce-motion .link-tabs { transform: none; }

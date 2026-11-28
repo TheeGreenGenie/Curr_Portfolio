@@ -267,6 +267,7 @@ def inject_globals():
     return {
         'colorways': content.COLORWAYS,
         'logo_ink': content.LOGO_INK,
+        'ink_sheet': content.INK_SHEET,
         'creator': CREATOR,
         'site_url': app.config['SITE_URL'] or request.url_root.rstrip('/'),
         'resume_file': find_document('resume'),
